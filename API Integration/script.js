@@ -325,7 +325,7 @@
     notfound: (name) => `No place called “${name}” was found. Check the spelling, or try a larger city nearby.`,
     offline: () => "The weather service can’t be reached. Check your internet connection and try again.",
     slow: () => "The weather service took too long to answer. Try again in a moment.",
-    busy: () => "The weather service has had too many requests. Wait a minute, then try again.",
+    busy: () => "The weather service has had too many requests from this connection. Try again later.",
     service: () => "The weather service sent an answer this app couldn’t use. Try again in a moment.",
     empty: () => "Type a city name first.",
     denied: () => "Your browser didn’t share your location. Search for your city instead.",
