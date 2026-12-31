@@ -1,12 +1,12 @@
 /* Runs the page: search, chosen place, chosen hour, and drawing the results. */
 (function (App) {
   const $ = (id) => document.getElementById(id);
-  const input = $("city-input"), list = $("suggestions"), info = $("weather-info");
-  const submit = $("get-weather-btn"), message = $("message"), skeleton = $("skeleton");
+  const input = $("city-input"), list = $("suggestions"), info = $("weather-info"), current = $("current"), tabs = document.querySelector(".tabs");
+  const submit = $("get-weather-btn"), message = $("message");
   const messageText = message.querySelector("span"), retry = message.querySelector("button");
   const sky = App.createSky($("sky"));
 
-  const state = { place: null, data: null, hour: null, units: "metric", loadedAt: 0 };
+  const state = { place: null, data: null, hour: null, day: null, units: "metric", loadedAt: 0 };
   const FRESH_FOR = 15 * 60 * 1000;
 
   /* ---------- saved choices (private browsing may refuse storage) ---------- */
@@ -27,7 +27,6 @@
   const weekday = format({ weekday: "short" });
   const longDay = format({ weekday: "long", month: "long", day: "numeric" });
   const shortDate = format({ month: "short", day: "numeric" });
-  const dayNumber = format({ day: "numeric" });
 
   /* ---------- units ---------- */
   const NONE = "Not available";
@@ -91,8 +90,10 @@
     // Wind is reported by where it comes from, so a westerly moves clouds to the right.
     const heading = snapshot.windDir !== null && Math.sin((snapshot.windDir * Math.PI) / 180) > 0 ? -1 : 1;
     sky.show(App.skyFor(snapshot, sun), {
-      sunPos: [wide ? 0.55 + 0.37 * p : 0.62 + 0.26 * p, 0.42 + 0.38 * Math.sin(Math.PI * p)],
-      moonPos: wide ? [0.78, 0.7] : [0.8, 0.78],
+      sunPos: [wide ? 0.5 + 0.4 * p : 0.6 + 0.26 * p, (wide ? 0.4 : 0.36) + (wide ? 0.32 : 0.28) * Math.sin(Math.PI * p)],
+      moonPos: wide ? [0.72, 0.72] : [0.86, 0.71],
+      ridge: wide ? 0.58 : 0.4,
+      frost: snapshot.temp !== null && snapshot.temp <= 1 ? 1 : 0, // snow on the peaks only near freezing
       phase: moonPhase(snapshot.time),
       hemisphere: state.place.latitude < 0 ? -1 : 1,
       drift: heading * (0.006 + Math.min(wind, 90) * 0.0007),
@@ -130,7 +131,8 @@
       : outlook();
     $("moment").textContent = hour
       ? `Forecast for ${longDay(s.time)}, ${clock(s.time)}`
-      : `Now, ${clock(s.time)} on ${longDay(s.time)}, local time`;
+      : `Local time ${clock(s.time)}, ${longDay(s.time)}`;
+    $("conditions-time").textContent = hour ? `Forecast for ${weekday(s.time)} ${clock(s.time)}` : `Now, ${clock(s.time)}`;
     $("back-to-now").hidden = !hour;
     document.title = `${degrees(data.now.temp)} ${place.name} | Weather App`;
     paintSky(s);
@@ -184,14 +186,13 @@
   }
 
   function drawAir(s) {
-    const row = (name, text, extra) => el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: text }), extra);
-    const meter = (share) => el("span", { className: "meter", "aria-hidden": "true" }, el("i", { style: `width:${Math.max(0, Math.min(100, share))}%` }));
+    const tile = (name, text, share) => el("div", { className: "tile" }, el("dt", { textContent: name }), el("dd", { textContent: text }),
+      share === null ? null : el("span", { className: "meter", "aria-hidden": "true" }, el("i", { style: `width:${Math.max(0, Math.min(100, share))}%` })));
     $("air").replaceChildren(
-      row("Humidity", percent(s.humidity), s.humidity === null ? null : meter(s.humidity)),
-      row("UV index", uvText(s.uv), s.uv === null ? null : meter((s.uv / 11) * 100)),
-      row("Visibility", distance(s.visibility)),
-      row("Pressure", s.pressure === null ? NONE : imperial() ? `${(s.pressure * 0.02953).toFixed(2)} inHg` : `${Math.round(s.pressure)} hPa`),
-      row("Cloud cover", percent(s.cloud)));
+      tile("Humidity", percent(s.humidity), s.humidity),
+      tile("UV index", uvText(s.uv), s.uv === null ? null : (s.uv / 11) * 100),
+      tile("Visibility", distance(s.visibility), null),
+      tile("Pressure", s.pressure === null ? NONE : imperial() ? `${(s.pressure * 0.02953).toFixed(2)} inHg` : `${Math.round(s.pressure)} hPa`, null));
   }
 
   const COLUMN = 66, PLOT_TOP = 92, PLOT = 62, RAIN_BASE = 222, RAIN = 34;
@@ -244,66 +245,73 @@
     $("status").textContent = `${$("moment").textContent}: ${$("temperature").textContent}, ${$("description").textContent}`;
   }
 
+  const RANGE = 104;
+
+  /* One column a day on a shared temperature scale, so the row reads as a trend. */
   function drawDays() {
     const { days, now } = state.data;
     const today = now.time.slice(0, 10);
-    const name = (d) => (d.date === today ? "Today" : weekday(d.date));
     const min = Math.min(...days.map((d) => d.low)), max = Math.max(...days.map((d) => d.high));
-    const share = (t) => ((t - min) / (max - min || 1)) * 100;
+    const y = (t) => RANGE * (1 - (t - min) / (max - min || 1));
     $("days-title").textContent = `Next ${days.length} days`;
-
-    App.drawChart($("trend"), {
-      label: `Daily high and low temperatures and rain chance for ${days.length} days. Every value is in the list below.`,
-      x: days.map((d) => dayNumber(d.date)),
-      titles: days.map((d) => longDay(d.date)),
-      lines: [
-        { name: "high", className: "high", values: days.map((d) => asShown(d.high)), end: true },
-        { name: "low", className: "low", values: days.map((d) => asShown(d.low)), end: true },
-      ],
-      rain: days.map((d) => d.rainChance),
-      degrees: shown,
-    });
-
-    const open = new Set([...document.querySelectorAll('#days [aria-expanded="true"]')].map((b) => b.dataset.date));
-    $("days").replaceChildren(...days.map((d) => {
+    const items = el("ol", {});
+    days.forEach((d) => {
       const c = App.condition(d.code);
-      const id = `day-${d.date}`;
-      const detail = el("div", { id, className: "day-detail", hidden: true });
-      const button = el("button", { type: "button", className: "day", "aria-expanded": "false", "aria-controls": id },
-        el("span", { className: "day-name" }, el("b", { textContent: name(d) }), ` ${shortDate(d.date)}`),
+      const chosen = d === state.day;
+      const top = y(d.high), height = Math.max(8, y(d.low) - top);
+      const button = el("button", {
+        type: "button", tabIndex: chosen ? 0 : -1, "aria-pressed": String(chosen),
+        "aria-label": `${longDay(d.date)}: ${c.text}, high ${degrees(d.high)}, low ${degrees(d.low)}, rain chance ${percent(d.rainChance)}`,
+      },
+        el("b", { textContent: d.date === today ? "Today" : weekday(d.date) }),
+        el("span", { className: "date", textContent: shortDate(d.date) }),
         el("span", { className: "day-icon", html: App.icon(d.code, true) }),
-        el("span", { className: "day-text", textContent: c.text }),
-        el("span", { className: "day-rain", title: "Rain chance" }, el("span", { className: "sr-only", textContent: "Rain chance " }), d.rainChance === null ? "–" : `${d.rainChance}%`),
-        el("span", { className: "day-low" }, el("span", { className: "sr-only", textContent: "Low " }), degrees(d.low)),
-        el("span", { className: "range", "aria-hidden": "true" }, el("i", { style: `left:${share(d.low)}%;right:${100 - share(d.high)}%` })),
-        el("span", { className: "day-high" }, el("span", { className: "sr-only", textContent: "High " }), degrees(d.high)));
-      button.dataset.date = d.date;
-      const toggle = (show) => {
-        button.setAttribute("aria-expanded", String(show));
-        detail.hidden = !show;
-        if (show && !detail.childElementCount) fillDay(detail, d);
-      };
-      button.addEventListener("click", () => toggle(detail.hidden));
-      if (open.has(d.date)) queueMicrotask(() => toggle(true));
-      return el("li", {}, button, detail);
-    }));
+        el("span", { className: "range" },
+          el("span", { style: `top:${top}px`, className: "range-high", textContent: degrees(d.high) }),
+          el("i", { style: `top:${top + 24}px;height:${height}px` }),
+          el("span", { style: `top:${top + height + 26}px`, className: "range-low", textContent: degrees(d.low) })),
+        el("span", { className: "rain-chance" }, el("i", { className: "drop" }), d.rainChance === null ? "–" : `${d.rainChance}%`));
+      button.addEventListener("click", () => chooseDay(d));
+      items.append(el("li", {}, button));
+    });
+    const box = $("days"), scrolled = box.scrollLeft;
+    box.replaceChildren(items);
+    box.scrollLeft = scrolled;
+    drawDay();
   }
 
-  function fillDay(host, d) {
+  function chooseDay(d) {
+    state.day = d;
+    document.querySelectorAll("#days button").forEach((b, i) => {
+      const on = state.data.days[i] === d;
+      b.setAttribute("aria-pressed", String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    drawDay();
+  }
+
+  function drawDay() {
+    const d = state.day;
     const fact = (name, text) => el("div", {}, el("dt", { textContent: name }), el("dd", { textContent: text }));
     const wind = d.wind === null ? NONE : speed(d.wind) + (d.windDir === null ? "" : ` from the ${compass(d.windDir)}`);
     const sun = sunAt({ time: `${d.date}T12:00`, isDay: true });
     const chart = el("div", {});
-    host.append(el("dl", { className: "facts" },
-      fact("Rain total", rainfall(d.rainTotal)),
-      fact("Strongest wind", wind),
-      fact("Highest UV index", uvText(d.uv)),
-      fact("Sun", sun.progress === null ? "No sunrise or sunset" : `${clock(sun.rise)} to ${clock(sun.set)}`)));
-    if (d.hours.length < 2) {
-      host.append(el("p", { textContent: "Hourly detail is not available for this day." }));
-      return;
-    }
-    host.append(chart);
+    const complete = d.hours.length > 1;
+    $("day").replaceChildren(
+      el("div", { className: "day-facts" },
+        el("h3", { textContent: longDay(d.date) }),
+        el("p", { textContent: `${App.condition(d.code).text}. High ${degrees(d.high)}, low ${degrees(d.low)}.` }),
+        el("dl", {},
+          fact("Rain chance", percent(d.rainChance)),
+          fact("Rain total", rainfall(d.rainTotal)),
+          fact("Strongest wind", wind),
+          fact("Highest UV index", uvText(d.uv)),
+          fact("Sunrise", sun.progress === null ? "None" : clock(sun.rise)),
+          fact("Sunset", sun.progress === null ? "None" : clock(sun.set)))),
+      el("div", { className: "day-chart" },
+        complete ? chart : el("p", { textContent: "Hourly detail is not available for this day." }),
+        complete ? el("p", { className: "legend" }, el("span", {}, el("i", { className: "high" }), "Temperature"), el("span", {}, el("i", { className: "rain" }), "Rain chance")) : null));
+    if (!complete) return;
     App.drawChart(chart, {
       label: `Hourly temperature and rain chance for ${longDay(d.date)}. Use the arrow keys to read each hour.`,
       x: d.hours.map((h) => hourOnly(h.time)),
@@ -323,7 +331,10 @@
   /* ---------- messages ---------- */
   const PROBLEMS = {
     notfound: (name) => `No place called “${name}” was found. Check the spelling, or try a larger city nearby.`,
-    offline: () => "The weather service can’t be reached. Check your internet connection and try again.",
+    offline: () => (navigator.onLine === false
+      ? "You’re offline. Live weather needs an internet connection, and it will load when you’re back online."
+      : "The weather service can’t be reached. Check your internet connection and try again."),
+    old: (time) => `This weather is from ${time}. The latest update didn’t load.`,
     slow: () => "The weather service took too long to answer. Try again in a moment.",
     busy: () => "The weather service has had too many requests from this connection. Try again later.",
     service: () => "The weather service sent an answer this app couldn’t use. Try again in a moment.",
@@ -361,12 +372,13 @@
       if (request !== mine) return;
       const moved = !state.place || state.place.latitude !== place.latitude || state.place.longitude !== place.longitude;
       const keep = !moved && state.hour && data.upcoming.find((h) => h.time === state.hour.time);
-      Object.assign(state, { place, data, hour: keep || null, loadedAt: Date.now() });
+      const day = !moved && state.day && data.days.find((d) => d.date === state.day.date);
+      Object.assign(state, { place, data, hour: keep || null, day: day || data.days[0], loadedAt: Date.now() });
       store.set("place", place);
       clearProblem();
-      info.hidden = false;
-      skeleton.hidden = true;
-      if (moved) { $("hours").scrollLeft = 0; $("days").replaceChildren(); }
+      info.hidden = current.hidden = tabs.hidden = false;
+      document.body.classList.add("ready");
+      if (moved) $("hours").scrollLeft = $("days").scrollLeft = 0;
       drawAll();
       if (!quiet) $("status").textContent = `${place.name}: ${$("temperature").textContent}, ${$("description").textContent}`;
     } catch (error) {
@@ -382,9 +394,11 @@
     }
     if (!failed) return;
     if (!(failed instanceof App.WeatherError)) { console.error(failed); failed = new App.WeatherError("service"); }
-    if (quiet) return; // the last good forecast stays, with its time shown
+    if (quiet) { // the last good forecast stays, clearly marked with its time
+      showProblem("old", clock(state.data.now.time), () => loadPlace(state.place));
+      return;
+    }
     $("status").textContent = "";
-    if (!state.data) skeleton.hidden = true;
     showProblem(failed.kind, name, failed.kind === "notfound" ? null : () => load(findPlace, { name }));
   }
 
@@ -460,14 +474,19 @@
     $("hours").scrollTo({ left: 0 });
     $("hours").querySelector("button").focus({ preventScroll: true });
   });
-  $("hours").addEventListener("keydown", (e) => {
-    const buttons = [...document.querySelectorAll("#hours button")];
-    const from = buttons.indexOf(document.activeElement);
-    const to = { ArrowRight: from + 1, ArrowLeft: from - 1, Home: 0, End: buttons.length - 1 }[e.key];
-    if (from < 0 || to === undefined) return;
-    e.preventDefault();
-    if (buttons[to]) { chooseHour(to); buttons[to].focus(); }
-  });
+  /* Arrow keys move along a row of buttons, and moving chooses. */
+  function rowKeys(host, choose) {
+    host.addEventListener("keydown", (e) => {
+      const buttons = [...host.querySelectorAll("button")];
+      const from = buttons.indexOf(document.activeElement);
+      const to = { ArrowRight: from + 1, ArrowLeft: from - 1, Home: 0, End: buttons.length - 1 }[e.key];
+      if (from < 0 || to === undefined) return;
+      e.preventDefault();
+      if (buttons[to]) { choose(to); buttons[to].focus(); }
+    });
+  }
+  rowKeys($("hours"), chooseHour);
+  rowKeys($("days"), (i) => chooseDay(state.data.days[i]));
   document.querySelectorAll("[data-scroll]").forEach((button) => button.addEventListener("click", () => {
     $("hours").scrollBy({ left: Number(button.dataset.scroll) * $("hours").clientWidth * 0.8 });
   }));
@@ -495,11 +514,30 @@
     }));
   });
 
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && state.place && !request && Date.now() - state.loadedAt > FRESH_FOR) load(async () => state.place, { quiet: true });
-  });
+  const refresh = () => {
+    if (!document.hidden && state.data && !request && Date.now() - state.loadedAt > FRESH_FOR) load(async () => state.place, { quiet: true });
+  };
+  document.addEventListener("visibilitychange", refresh);
+  setInterval(refresh, 60 * 1000);
+  addEventListener("online", () => { if (!message.hidden && !retry.hidden) retry.click(); });
+
+  /* ---------- section tabs on phones ---------- */
+  $("tab-search").addEventListener("click", () => { scrollTo({ top: 0 }); input.focus({ preventScroll: true }); });
+  const links = [...tabs.querySelectorAll("a")];
+  const markTab = () => {
+    const line = innerHeight * 0.4;
+    const reached = links.filter((a) => document.querySelector(a.hash).getBoundingClientRect().top <= line);
+    const here = innerHeight + scrollY >= document.documentElement.scrollHeight - 4 ? links[links.length - 1] : reached[reached.length - 1] || links[0];
+    links.forEach((a) => (a === here ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+  };
+  addEventListener("scroll", markTab, { passive: true });
 
   /* ---------- first visit: the last place, or the main city of this time zone ---------- */
+  const NEUTRAL = { time: "2000-01-01T12:00", code: 45, cloud: 60 }; // a plain misty view until weather arrives
+  sky.show(App.skyFor(NEUTRAL, { day: true, edge: null }), {
+    sunPos: [0.7, 0.6], moonPos: [0.72, 0.72], phase: 0.5, hemisphere: 1, drift: 0.008, slant: 0,
+    frost: 0, ridge: innerWidth > 760 ? 0.58 : 0.4,
+  });
   state.units = store.get("units") === "imperial" ? "imperial" : "metric";
   showUnits();
   const saved = store.get("place");

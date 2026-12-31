@@ -68,26 +68,27 @@
     return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
   }
 
-  /* Sky palettes: [top, middle, horizon, lit cloud, shaded cloud].
+  /* Sky palettes: [tone, top, middle, horizon, lit cloud, shaded cloud, ground].
      A light sky takes dark text and a dark sky takes light text, so every
-     colour here has to keep contrast with the text of its own tone. */
+     sky colour here has to keep contrast with the text of its own tone. The ground
+     is always dark: it is the front of the landscape and the page below it. */
   const SKIES = {
-    clear: ["light", "#6db8ee", "#b4dcf2", "#ffdd94", "#ffffff", "#c8dcea"],
-    golden: ["light", "#8db4de", "#f0cdb0", "#ffb877", "#fff1df", "#d9b6ae"],
-    partly: ["light", "#7dbbe6", "#b9d9ea", "#f6e2b4", "#ffffff", "#9db6c9"],
-    cloudy: ["light", "#9cb1c2", "#b9c8d3", "#d3dbdf", "#e2e8ec", "#9fb1bf"],
-    fog: ["light", "#aeb8be", "#c5cccf", "#d9dcda", "#e3e6e6", "#b0b9bd"],
-    snow: ["light", "#9fc0da", "#c6dbe9", "#edf4f9", "#f5f9fc", "#abc3d6"],
-    rain: ["dark", "#22313f", "#33485b", "#48617a", "#566b7e", "#24323f"],
-    storm: ["dark", "#10151f", "#1f2937", "#364152", "#475365", "#141a25"],
-    clearNight: ["dark", "#050a1c", "#0e1a3c", "#24335f", "#34436b", "#0c1430"],
-    afterglow: ["dark", "#0d1636", "#33305f", "#74465f", "#5d4a70", "#1b1d42"],
-    partlyNight: ["dark", "#070d20", "#121e3e", "#27365c", "#3a4869", "#0f1831"],
-    cloudyNight: ["dark", "#0d1420", "#1a2434", "#2b374a", "#3a475a", "#111926"],
-    fogNight: ["dark", "#1b222b", "#2b343e", "#3f4952", "#4a545d", "#222a33"],
-    snowNight: ["dark", "#15223a", "#273a59", "#445a7d", "#4d6283", "#1b2a45"],
-    rainNight: ["dark", "#0c141e", "#17232f", "#283746", "#344454", "#0e161f"],
-    stormNight: ["dark", "#090c14", "#141a26", "#262e3d", "#343d4e", "#0c1019"],
+    clear: ["light", "#6db8ee", "#b4dcf2", "#ffdd94", "#ffffff", "#c8dcea", "#10302f"],
+    golden: ["light", "#8db4de", "#f0cdb0", "#ffb877", "#fff1df", "#d9b6ae", "#2b1f2c"],
+    partly: ["light", "#7dbbe6", "#b9d9ea", "#f6e2b4", "#ffffff", "#9db6c9", "#13303a"],
+    cloudy: ["light", "#9cb1c2", "#b9c8d3", "#d3dbdf", "#e2e8ec", "#9fb1bf", "#1d2a35"],
+    fog: ["light", "#aeb8be", "#c5cccf", "#d9dcda", "#e3e6e6", "#b0b9bd", "#273035"],
+    snow: ["light", "#9fc0da", "#c6dbe9", "#edf4f9", "#f5f9fc", "#abc3d6", "#1c3145"],
+    rain: ["dark", "#22313f", "#33485b", "#48617a", "#566b7e", "#24323f", "#131f2a"],
+    storm: ["dark", "#10151f", "#1f2937", "#364152", "#475365", "#141a25", "#0d121c"],
+    clearNight: ["dark", "#050a1c", "#0e1a3c", "#24335f", "#34436b", "#0c1430", "#080f22"],
+    afterglow: ["dark", "#0d1636", "#33305f", "#74465f", "#5d4a70", "#1b1d42", "#140f24"],
+    partlyNight: ["dark", "#070d20", "#121e3e", "#27365c", "#3a4869", "#0f1831", "#0a1224"],
+    cloudyNight: ["dark", "#0d1420", "#1a2434", "#2b374a", "#3a475a", "#111926", "#0e1520"],
+    fogNight: ["dark", "#1b222b", "#2b343e", "#3f4952", "#4a545d", "#222a33", "#161d24"],
+    snowNight: ["dark", "#15223a", "#273a59", "#445a7d", "#4d6283", "#1b2a45", "#101c31"],
+    rainNight: ["dark", "#0c141e", "#17232f", "#283746", "#344454", "#0e161f", "#0a1119"],
+    stormNight: ["dark", "#090c14", "#141a26", "#262e3d", "#343d4e", "#0c1019", "#070a11"],
   };
 
   /* sun: { day: bool, edge: minutes to the nearest sunrise or sunset } */
@@ -104,9 +105,9 @@
     if (c.group === "clear") cover = Math.min(reported, 0.3);
     if (["cloudy", "rain", "storm", "snow"].includes(c.group)) cover = Math.max(reported, 0.85);
 
-    const [tone, top, mid, low, lit, shade] = SKIES[name];
+    const [tone, top, mid, low, lit, shade, ground] = SKIES[name];
     return {
-      name, tone, top, mid, low, lit, shade, cover,
+      name, tone, top, mid, low, lit, shade, ground, cover,
       group: c.group, rain: c.rain, snow: c.snow,
       fog: c.group === "fog" ? 1 : 0,
       storm: c.group === "storm" ? 1 : 0,

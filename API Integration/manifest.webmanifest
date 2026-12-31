@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Weather App",
+  "short_name": "Weather",
+  "description": "Live weather for any city, with 48 hours and up to 16 days of forecast.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#273035",
+  "theme_color": "#aeb8be",
+  "categories": ["weather"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

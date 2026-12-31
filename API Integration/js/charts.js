@@ -1,5 +1,5 @@
 /* One small chart: temperature lines on top, rain chance columns below,
-   sharing the same time axis. Used for the 16-day trend and for each day. */
+   sharing the same time axis. Used for the chosen day. */
 (function (App) {
   const NS = "http://www.w3.org/2000/svg";
   const make = (tag, attributes, parent) => {
@@ -32,7 +32,7 @@
     return list;
   }
 
-  /* options: { label, x: [text], titles: [text], lines: [{ name, className, values, end }],
+  /* options: { label, x: [text], titles: [text], lines: [{ name, className, values }],
                 rain: [number|null], degrees: fn } */
   function drawChart(host, options) {
     const { x, titles, lines, rain, degrees, label } = options;
@@ -46,7 +46,7 @@
     tip.hidden = true;
     host.append(tip);
     let width = 0, step = 0, active = -1, cursor, dots = [];
-    const left = 42, right = 32, top = 14, plot = 120, gap = 26, rainHeight = 46;
+    const left = 42, right = 8, top = 14, plot = 120, gap = 26, rainHeight = 46;
     const height = top + plot + (hasRain ? gap + rainHeight : 0) + 24;
 
     const all = lines.flatMap((l) => l.values).filter((v) => v !== null);
@@ -87,11 +87,6 @@
       dots = lines.map((line) => {
         const points = line.values.map((v, i) => (v === null ? null : [px(i), py(v)]));
         make("path", { class: `line ${line.className}`, d: linePath(points) }, svg);
-        const end = points.length - 1;
-        if (line.end && points[end]) {
-          make("circle", { class: `dot ${line.className}`, cx: points[end][0], cy: points[end][1], r: 4 }, svg);
-          text(degrees(line.values[end]), points[end][0] + 8, points[end][1] + 4, "start");
-        }
         return make("circle", { class: `dot ${line.className}`, r: 5, visibility: "hidden" }, svg);
       });
       if (active >= 0) focus(active);

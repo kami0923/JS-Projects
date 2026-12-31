@@ -1,18 +1,41 @@
-/* The living sky: one WebGL shader driven by the reported weather.
+/* The living landscape: one WebGL shader driven by the reported weather.
    Without WebGL the page keeps the CSS gradient of the same colours. */
 (function (App) {
   const VERTEX = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const FRAGMENT = `
 precision highp float;
 uniform vec2 uRes,uSunPos,uMoonPos;
-uniform vec3 uTop,uMid,uLow,uLit,uShade;
-uniform float uTime,uDrift,uCover,uRain,uSnow,uFog,uSun,uNight,uFlash,uFlashX,uSlant,uPhase,uHemi,uQuiet;
+uniform vec3 uTop,uMid,uLow,uLit,uShade,uGround;
+uniform float uTime,uDrift,uCover,uRain,uSnow,uFog,uSun,uNight,uFlash,uFlashX,uSlant,uPhase,uHemi,uQuiet,uFrost,uRidge;
 
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return v;}
-vec3 gradient(float y){return mix(mix(uLow,uMid,smoothstep(0.,.48,y)),uTop,smoothstep(.42,1.,y));}
+vec3 gradient(float y){y=max(0.,(y-.22)/.78);return mix(mix(uLow,uMid,smoothstep(0.,.48,y)),uTop,smoothstep(.42,1.,y));}
+
+// Sharp-topped noise gives a rocky skyline.
+float ridge(float x){float v=0.,a=.55;for(int i=0;i<5;i++){v+=a*(1.-abs(2.*noise(vec2(x,float(i)*9.7))-1.));x=x*2.1+3.7;a*=.46;}return v;}
+vec3 mountain(vec3 col,vec2 p,float y,float top,float depth,float seed){
+  float below=top-y;
+  if(below<0.)return col;
+  float face=fbm(vec2(p.x*7.+seed+below*5.,below*15.+seed));
+  float lean=fbm(vec2(p.x*7.+seed+below*5.+.22,below*15.+seed-.1));
+  vec3 rock=mix(uLow,uGround,depth);
+  rock*=1.+clamp((face-lean)*3.2,-.3,.38)*(1.25-depth*.5);
+  float cap=smoothstep(.16,.02,below+(face-.5)*.22)*uFrost;
+  rock=mix(rock,mix(uLit,uMid,.3),cap*.8);
+  rock=mix(rock,mix(uLow,uGround,depth*.45),smoothstep(.04,.3,below)*.5);
+  return mix(col,rock,smoothstep(0.,2./uRes.y,below));
+}
+float pines(vec2 p,float y,float base,float sc,float seed,float size){
+  float x=p.x*sc+seed,cell=floor(x),h=hash(vec2(cell,seed));
+  float t=(y-base)/(size*(.5+.9*h));
+  if(t<0.)return 1.;
+  if(t>1.)return 0.;
+  float w=.5*(1.-t)*(.55+.45*fract(1.-t*6.))+.02;
+  return step(abs(fract(x)-.5+(h-.5)*.25),w);
+}
 
 void main(){
   vec2 uv=gl_FragCoord.xy/uRes;
@@ -49,7 +72,7 @@ void main(){
   vec2 q=vec2(p.x*1.35-uDrift,uv.y*2.7);
   float n=fbm(q+.35*fbm(q*1.7+uTime*.012));
   float th=mix(.62,.14,uCover);
-  float dens=smoothstep(th,th+.26,n)*smoothstep(-.1,.42,uv.y);
+  float dens=smoothstep(th,th+.26,n)*smoothstep(.1,.5,uv.y);
   float side=fbm(q+vec2(.09,.13));
   float light=clamp(.55+(n-side)*4.6,0.,1.);
   vec3 cloud=mix(uShade,uLit,light);
@@ -57,7 +80,7 @@ void main(){
   cloud+=vec3(.55,.6,.8)*uFlash*near*.6;
   col+=vec3(.3,.33,.45)*uFlash*near*.35;
   float jag=uFlashX+(noise(vec2(uv.y*9.,uFlashX*90.))-.5)*.12+(noise(vec2(uv.y*34.,uFlashX*50.))-.5)*.03;
-  float bolt=smoothstep(.0035,.0,abs(uv.x-jag))*step(.34,uv.y)*smoothstep(.95,.7,uv.y);
+  float bolt=smoothstep(.0035,.0,abs(uv.x-jag))*step(.2,uv.y)*smoothstep(.98,.8,uv.y);
   col=mix(col,cloud,dens*.94);
   col+=vec3(.8,.85,1.)*bolt*uFlash;
 
@@ -65,6 +88,16 @@ void main(){
     float f=fbm(vec2(p.x*.9-uDrift*.7,uv.y*2.2+uTime*.01));
     col=mix(col,uLit,uFog*smoothstep(.25,.75,f)*.55);
   }
+
+  // the land: two ranges, then the pines that the page grows out of
+  float rise=mix(.42,1.,smoothstep(.12,.66,uv.x))*mix(1.,.86,smoothstep(.72,1.,uv.x));
+  col=mountain(col,p,uv.y,.12+uRidge*(.42+.55*ridge(p.x*1.05+4.2))*rise,.42,3.);
+  col=mountain(col,p,uv.y,.05+uRidge*(.2+.62*ridge(p.x*1.5+11.6))*mix(.5,.82,smoothstep(.05,.55,uv.x)),.74,17.);
+  float hill=.035+.05*noise(vec2(p.x*1.7,4.));
+  vec3 back=mix(uLow,uGround,.88);
+  col=mix(col,back,pines(p,uv.y,hill+.035,24.,3.,.13));
+  col=mix(col,uGround,max(pines(p,uv.y,hill,17.,9.,.15),pines(p,uv.y,hill-.01,29.,21.,.1)));
+  float air=smoothstep(.02,.2,uv.y);
 
   if(uRain>.01){
     float rain=0.;
@@ -77,7 +110,7 @@ void main(){
       float tail=smoothstep(.0,.08,fract(y))*smoothstep(.34,.08,fract(y));
       rain+=smoothstep(.5,.38,abs(fract(x)-.5)*2.4)*tail*step(1.-uRain*.7,drop)*(.34-k*.08);
     }
-    col+=vec3(.7,.8,.92)*rain*.46;
+    col+=vec3(.7,.8,.92)*rain*.46*air;
     // beads resting on the glass, each bending the sky behind it
     vec2 g=p*vec2(15.,13.);vec2 id=floor(g);float h=hash(id+19.);
     vec2 o=vec2(hash(id+1.3),hash(id+5.9))*.56+.22;
@@ -85,7 +118,7 @@ void main(){
     float size=(.05+.13*h*h),life=fract(uTime*.035*(1.+h)+h*9.);
     float bead=smoothstep(size,size*.72,length(d))*step(1.-uRain*.6,h)*smoothstep(1.,.75,life)*smoothstep(0.,.05,life);
     vec3 bent=gradient(clamp(uv.y-d.y*4.5,0.,1.))*1.3+vec3(.14,.17,.2)*smoothstep(-.2,.9,-d.y/size);
-    col=mix(col,bent,bead*.8);
+    col=mix(col,bent,bead*.8*air);
   }
 
   if(uSnow>.01){
@@ -97,15 +130,15 @@ void main(){
       vec2 o=vec2(hash(id+2.),hash(id+6.))*.6+.2;
       snow+=smoothstep(.085+h*.05,.0,length(fract(g)-o))*step(1.-uSnow*.75,h)*(1.-k*.16);
     }
-    col=mix(col,vec3(1.),clamp(snow,0.,1.)*mix(.88,.4,uQuiet));
+    col=mix(col,vec3(1.),clamp(snow,0.,1.)*mix(.88,.4,uQuiet)*air);
   }
 
   gl_FragColor=vec4(col+(hash(gl_FragCoord.xy)-.5)/200.,1.);
 }`;
 
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const COLOURS = { top: "uTop", mid: "uMid", low: "uLow", lit: "uLit", shade: "uShade" };
-  const NUMBERS = { cover: "uCover", rain: "uRain", snow: "uSnow", fog: "uFog", sun: "uSun", night: "uNight", slant: "uSlant", phase: "uPhase", hemisphere: "uHemi", quiet: "uQuiet" };
+  const COLOURS = { top: "uTop", mid: "uMid", low: "uLow", lit: "uLit", shade: "uShade", ground: "uGround" };
+  const NUMBERS = { cover: "uCover", rain: "uRain", snow: "uSnow", fog: "uFog", sun: "uSun", night: "uNight", slant: "uSlant", phase: "uPhase", hemisphere: "uHemi", quiet: "uQuiet", frost: "uFrost", ridge: "uRidge" };
   const POINTS = { sunPos: "uSunPos", moonPos: "uMoonPos" };
 
   function createSky(canvas) {
@@ -113,6 +146,7 @@ void main(){
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     let gl = null, uniforms = {}, current = null, target = null;
     let frame = 0, last = 0, clock = 40, drift = 0, scale = 1, slowFrames = 0;
+    let onScreen = true;
     let flash = 0, flashX = 0.7, nextFlash = 3;
 
     function build() {
@@ -141,9 +175,10 @@ void main(){
     }
 
     function resize() {
-      const fit = Math.min(1, 1280 / Math.max(innerWidth, innerHeight)) * scale;
-      canvas.width = Math.max(1, Math.round(innerWidth * fit));
-      canvas.height = Math.max(1, Math.round(innerHeight * fit));
+      const { clientWidth: w, clientHeight: h } = canvas;
+      const fit = Math.min(Math.min(devicePixelRatio, 1.5), 1500 / Math.max(w, h, 1)) * scale;
+      canvas.width = Math.max(1, Math.round(w * fit));
+      canvas.height = Math.max(1, Math.round(h * fit));
       if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
     }
 
@@ -196,14 +231,14 @@ void main(){
       cancelAnimationFrame(frame);
       if (!gl || !target) return;
       if (still.matches) { flash = 0; ease(1); draw(); return; }
-      if (!document.hidden) { last = performance.now(); frame = requestAnimationFrame(tick); }
+      if (!document.hidden && onScreen) { last = performance.now(); frame = requestAnimationFrame(tick); }
     }
 
     /* scene comes from App.skyFor, extra carries sun, moon and wind */
     function show(scene, extra) {
       root.dataset.tone = scene.tone;
       root.dataset.sky = scene.name;
-      for (const key of ["top", "mid", "low"]) root.style.setProperty(`--sky-${key}`, scene[key]);
+      for (const key of ["top", "mid", "low", "ground"]) root.style.setProperty(`--sky-${key}`, scene[key]);
       const themeColour = document.querySelector('meta[name="theme-color"]');
       if (themeColour) themeColour.content = scene.top;
       // White text sits on dark skies, so white flakes are softened there.
@@ -217,7 +252,8 @@ void main(){
 
     if (build()) {
       resize();
-      addEventListener("resize", () => { resize(); if (still.matches) run(); });
+      new ResizeObserver(() => { resize(); if (gl && target) draw(); }).observe(canvas);
+      new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; run(); }).observe(canvas);
       document.addEventListener("visibilitychange", run);
       still.addEventListener("change", run);
       canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); cancelAnimationFrame(frame); canvas.classList.remove("on"); });
