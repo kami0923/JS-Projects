@@ -2,26 +2,137 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Weather App</title>
+    <meta name="description" content="Live weather for any city, with an hourly timeline, a 16-day forecast and a sky that changes with the conditions." />
+    <meta name="theme-color" content="#9cb1c2" />
+    <meta property="og:title" content="Weather App" />
+    <meta property="og:description" content="Live weather for any city, with an hourly timeline and a 16-day forecast." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
+    <meta name="apple-mobile-web-app-title" content="Weather" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,300..700&display=swap" />
     <link rel="stylesheet" href="styles.css" />
+    <script src="js/conditions.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/charts.js" defer></script>
+    <script src="js/sky.js" defer></script>
+    <script src="script.js" defer></script>
+    <script src="js/install.js" defer></script>
 </head>
 <body>
-<div class="container">
-    <h1>Weather App</h1>
-    <div class="input-container">
-        <input type="text" id="city-input" placeholder="Enter city name" />
-        <button id="get-weather-btn">Get Weather</button>
+    <div class="scene" id="now">
+        <canvas id="sky" aria-hidden="true"></canvas>
+
+        <header class="bar">
+            <p class="brand">Weather App</p>
+            <form id="search" class="search" role="search" autocomplete="off">
+                <label class="sr-only" for="city-input">City name</label>
+                <input type="text" id="city-input" placeholder="Enter city name" role="combobox"
+                       aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list" enterkeyhint="search" />
+                <button id="get-weather-btn" type="submit">Get weather</button>
+                <ul id="suggestions" role="listbox" aria-label="Matching places" hidden></ul>
+            </form>
+            <div class="tools">
+                <button id="locate" type="button" class="tool" aria-label="Use my location" title="Use my location">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>
+                </button>
+                <button id="units" type="button" class="tool" aria-label="Switch to Fahrenheit and miles">
+                    <span data-unit="metric">°C</span><span data-unit="imperial">°F</span>
+                </button>
+                <button id="install" type="button" class="tool install" aria-label="Install app" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5l4.5 4.5 4.5-4.5M4.5 20h15"/></svg>
+                    <span>Install app</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="hero">
+            <p id="message" class="message" role="alert" hidden><span></span> <button type="button" hidden>Try again</button></p>
+            <p id="status" class="sr-only" role="status"></p>
+            <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+            <section id="current" aria-labelledby="city-name" hidden>
+                <h1 id="city-name"></h1>
+                <p id="region" class="region"></p>
+                <div class="reading">
+                    <p id="temperature" class="temperature"></p>
+                    <div>
+                        <p id="description" class="description"></p>
+                        <p id="feels"></p>
+                    </div>
+                </div>
+                <p id="outlook"></p>
+                <p class="moment"><span id="moment"></span> <button type="button" id="back-to-now" hidden>Back to now</button></p>
+            </section>
+        </div>
     </div>
 
-    <div id="weather-info" class="hidden">
-        <h2 id="city-name"></h2>
-        <p id="temperature"></p>
-        <p id="description"></p>
-    </div>
+    <main id="weather-info" hidden>
+        <section id="hourly" aria-labelledby="hours-title">
+            <div class="section-head">
+                <h2 id="hours-title">Next 48 hours</h2>
+                <p>Choose an hour to see its sky.</p>
+                <div class="arrows">
+                    <button type="button" data-scroll="-1" aria-label="Earlier hours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+                    <button type="button" data-scroll="1" aria-label="Later hours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
+                </div>
+            </div>
+            <div id="hours" class="hours"></div>
+            <p class="legend"><span><i class="high"></i>Temperature</span><span><i class="rain"></i>Rain chance</span></p>
+        </section>
 
-    <p id="error-message" class="hidden">City not found. Please try again.</p>
-</div>
-    <script src="script.js"></script>
+        <section aria-labelledby="conditions-title">
+            <div class="section-head">
+                <h2 id="conditions-title">Conditions</h2>
+                <p id="conditions-time"></p>
+            </div>
+            <div class="conditions">
+                <div class="tile sun-tile"><h3>Sunrise and sunset</h3><div id="sun"></div></div>
+                <div class="tile wind-tile"><h3>Wind</h3><div id="wind" class="wind"></div></div>
+                <dl id="air" class="air"></dl>
+            </div>
+        </section>
+
+        <section id="daily" aria-labelledby="days-title">
+            <div class="section-head">
+                <h2 id="days-title"></h2>
+                <p>Choose a day for its details. Bars run from the low to the high.</p>
+            </div>
+            <div id="days" class="days"></div>
+            <div id="day" class="day" role="region" aria-live="polite" aria-label="Chosen day"></div>
+        </section>
+
+        <section id="get-app" class="get-app" aria-labelledby="get-app-title" hidden>
+            <img src="icons/icon-192.png" alt="" width="64" height="64" loading="lazy" />
+            <div>
+                <h2 id="get-app-title">Keep it on your phone</h2>
+                <p>Install Weather App to open it full screen from your home screen. Forecasts still need a connection.</p>
+            </div>
+            <button type="button" class="install">Install app</button>
+        </section>
+    </main>
+
+    <noscript><p class="message">This app needs JavaScript to load the weather.</p></noscript>
+
+    <footer>
+        <p>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Place names from <a href="https://www.geonames.org/">GeoNames</a>.</p>
+    </footer>
+
+    <nav class="tabs" aria-label="Sections" hidden>
+        <a href="#now" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>Now</a>
+        <a href="#hourly"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.4 2.2"/></svg>Hours</a>
+        <a href="#daily"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10.5h16M8.5 3v4M15.5 3v4"/></svg>Days</a>
+        <button type="button" id="tab-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>Search</button>
+    </nav>
+
+    <dialog id="install-help" aria-labelledby="install-title">
+        <h2 id="install-title">Add Weather to your device</h2>
+        <ol></ol>
+        <form method="dialog"><button>Close</button></form>
+    </dialog>
 </body>
 </html>
