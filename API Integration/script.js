@@ -22,6 +22,8 @@
     const f = new Intl.DateTimeFormat("en", { ...options, timeZone: "UTC" });
     return (iso) => f.format(at(iso)).replace(/\s(?=[AP]M)/, "\u00a0"); // keeps "5 PM" on one line
   };
+  /* The city's clock right now. A reading's own time is up to 15 minutes older. */
+  const cityTime = () => new Date(Date.now() + state.data.utcOffset * 1000).toISOString().slice(0, 16);
   const clock = format({ hour: "numeric", minute: "2-digit" });
   const hourOnly = format({ hour: "numeric" });
   const weekday = format({ weekday: "short" });
@@ -115,7 +117,7 @@
   /* Everything that follows the chosen hour, or now when none is chosen. */
   function drawMoment() {
     const { data, place, hour } = state;
-    const s = hour || data.now;
+    const s = hour || { ...data.now, time: cityTime() };
     const c = App.condition(s.code);
     const today = dayOf(s.time);
     $("city-name").textContent = place.name;
@@ -132,7 +134,7 @@
     $("moment").textContent = hour
       ? `Forecast for ${longDay(s.time)}, ${clock(s.time)}`
       : `Local time ${clock(s.time)}, ${longDay(s.time)}`;
-    $("conditions-time").textContent = hour ? `Forecast for ${weekday(s.time)} ${clock(s.time)}` : `Now, ${clock(s.time)}`;
+    $("conditions-time").textContent = hour ? `Forecast for ${weekday(s.time)} ${clock(s.time)}` : `Latest reading, ${clock(data.now.time)}`;
     $("back-to-now").hidden = !hour;
     document.title = `${degrees(data.now.temp)} ${place.name} | Weather App`;
     paintSky(s);
@@ -515,10 +517,23 @@
   });
 
   const refresh = () => {
-    if (!document.hidden && state.data && !request && Date.now() - state.loadedAt > FRESH_FOR) load(async () => state.place, { quiet: true });
+    if (document.hidden || !state.data || request) return;
+    const age = Date.now() - state.loadedAt;
+    const newHour = cityTime().slice(0, 13) !== state.data.now.time.slice(0, 13);
+    if (age > FRESH_FOR || (newHour && age > 60 * 1000)) load(async () => state.place, { quiet: true });
   };
   document.addEventListener("visibilitychange", refresh);
   setInterval(refresh, 60 * 1000);
+
+  /* Keep the clock and the sun moving between readings. */
+  let shownMinute = "";
+  const tick = () => {
+    if (document.hidden || !state.data || state.hour || cityTime() === shownMinute) return;
+    shownMinute = cityTime();
+    drawMoment();
+  };
+  setInterval(tick, 1000);
+  document.addEventListener("visibilitychange", tick);
   addEventListener("online", () => { if (!message.hidden && !retry.hidden) retry.click(); });
 
   /* ---------- section tabs on phones ---------- */

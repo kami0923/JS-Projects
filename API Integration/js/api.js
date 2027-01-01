@@ -120,7 +120,7 @@
       upcoming[0] = now; // the "Now" column shows the same reading as the top of the page
     }
     if (!days.length || !upcoming.length || now.temp === null) throw new WeatherError("service");
-    return { now, upcoming, days };
+    return { now, upcoming, days, utcOffset: data.utc_offset_seconds || 0 };
   }
 
   async function getForecast(place, signal) {
