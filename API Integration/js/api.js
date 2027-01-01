@@ -33,7 +33,12 @@
       signal.addEventListener("abort", cancel);
     }
     try {
-      const response = await fetch(`${url}?${new URLSearchParams(params)}`, { signal: timer.signal });
+      const address = `${url}?${new URLSearchParams(params)}`;
+      let response = await fetch(address, { signal: timer.signal });
+      if (response.status === 429) { // often only a brief clash on a shared connection, so try once more
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        response = await fetch(address, { signal: timer.signal });
+      }
       if (response.status === 429) throw new WeatherError("busy");
       if (!response.ok) throw new WeatherError("service");
       return await response.json();
