@@ -1,7 +1,7 @@
 /* Lets the installed app open without a connection.
    Only the app's own files and fonts are stored. Weather is never stored,
    so an old forecast can't appear as if it were current. */
-const CACHE = "weather-app-2";
+const CACHE = "weather-app-3";
 const FILES = [
   "./", "styles.css", "script.js", "js/conditions.js", "js/api.js", "js/charts.js",
   "js/sky.js", "js/install.js", "icon.svg", "icons/icon-192.png", "manifest.webmanifest",

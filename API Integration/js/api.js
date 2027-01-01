@@ -115,7 +115,10 @@
     const now = snapshot((key) => (key in data.current ? data.current[key] : null));
     const thisHour = now.time.slice(0, 13);
     const upcoming = hours.filter((h) => h.time.slice(0, 13) >= thisHour).slice(0, 48);
-    if (upcoming[0]) now.rainChance = upcoming[0].rainChance;
+    if (upcoming[0]) {
+      now.rainChance = upcoming[0].rainChance;
+      upcoming[0] = now; // the "Now" column shows the same reading as the top of the page
+    }
     if (!days.length || !upcoming.length || now.temp === null) throw new WeatherError("service");
     return { now, upcoming, days };
   }
