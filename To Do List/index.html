@@ -3,19 +3,72 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="styles.css"/>
-    <title>Document</title>
+    <title>To-Do List</title>
+    <meta name="description" content="A to-do list built with plain JavaScript. Add tasks with a due date and priority, filter and search them, and keep them saved in your browser.">
+    <meta name="theme-color" content="#441919">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script src="script.js" defer></script>
 </head>
 <body>
-    <div class="container">
-        <h1>TO-DO-List</h1>
-        <div class="input-container">
-            <input type="text" id="todo-input" placeholder="Add a new task..."/>
-            <button id="add-task-btn">Add Task</button>
-        </div>
-        <ul id="todo-list"></ul>
+    <div class="layout">
+        <header class="day">
+            <h1>To-Do List</h1>
+            <div class="date">
+                <p class="weekday" id="weekday"></p>
+                <p class="numeral" id="numeral" aria-hidden="true"></p>
+                <p class="month" id="month"></p>
+            </div>
+            <p class="progress" id="progress"></p>
+        </header>
+
+        <main class="sheet">
+            <form class="add" id="add-form" autocomplete="off">
+                <label class="sr-only" for="todo-input">New task</label>
+                <input type="text" id="todo-input" placeholder="Add a new task" maxlength="300" enterkeyhint="done">
+                <button id="add-task-btn" class="primary">Add task</button>
+                <div class="add-options">
+                    <div class="due-options" role="group" aria-label="Due date">
+                        <button type="button" class="chip" data-due="today" aria-pressed="false">Today</button>
+                        <button type="button" class="chip" data-due="tomorrow" aria-pressed="false">Tomorrow</button>
+                        <label class="field"><span>Due</span> <input type="date" id="due-input"></label>
+                    </div>
+                    <label class="field"><span>Priority</span>
+                        <select id="priority-input">
+                            <option value="">None</option>
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="form-error" id="form-error" role="alert"></p>
+            </form>
+
+            <div class="toolbar" id="toolbar">
+                <div class="filters" role="group" aria-label="Show tasks">
+                    <button type="button" data-filter="all" aria-pressed="true">All <span></span></button>
+                    <button type="button" data-filter="active" aria-pressed="false">Active <span></span></button>
+                    <button type="button" data-filter="completed" aria-pressed="false">Done <span></span></button>
+                </div>
+                <label class="sr-only" for="search">Search tasks</label>
+                <input type="search" id="search" placeholder="Search tasks">
+            </div>
+
+            <p class="notice" id="notice" role="alert" hidden></p>
+            <div id="todo-list"></div>
+            <div class="empty" id="empty" hidden>
+                <p class="empty-title"></p>
+                <p class="empty-text"></p>
+            </div>
+            <noscript><p>This list needs JavaScript to save and show your tasks.</p></noscript>
+        </main>
     </div>
-    <script src="script.js"></script>
-    
+
+    <div class="toast" id="toast" hidden>
+        <span id="toast-text"></span>
+        <button type="button" id="toast-undo">Undo</button>
+    </div>
+    <p class="sr-only" id="announcer" role="status"></p>
 </body>
 </html>

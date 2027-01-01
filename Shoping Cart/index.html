@@ -3,26 +3,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simple E-Commerce</title>
-    <link rel="stylesheet" href="styles.css"/>
+    <title>Seven Lamps: a JavaScript shopping cart</title>
+    <meta name="description" content="A demo lamp shop built with plain JavaScript. Add a lamp to the cart and it lights up in the shop window.">
+    <meta name="theme-color" content="#3b4f7c">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script src="products.js" defer></script>
+    <script src="script.js" defer></script>
 </head>
 <body>
-    <div class="container">
-        <h1>Products</h1>
-        <div id="product-list">
-            <!-- Products will be added here dynamically through javascript -->
-        </div>
+    <a class="skip-link" href="#cart">Skip to cart</a>
 
-        <h2>Shopping Cart</h2>
-        <div id="cart-items">
-            <p id="empty-cart">Your cart is empty.</p>
-        </div>
-        <div id="cart-total" class="hidden">
-            <p>Total: <span id="total-price">$0.00</span></p>
-            <button id="checkout-btn">Checkout</button>
-        </div>
+    <header class="site-header">
+        <p class="wordmark">Seven Lamps</p>
+        <p class="demo-note">Demo shop. No payment is taken.</p>
+        <a class="cart-link" href="#cart">Cart <span class="cart-count" id="cart-count">0</span></a>
+    </header>
+
+    <main class="shop">
+        <section class="window" aria-labelledby="window-title">
+            <div class="fascia">
+                <h1 id="window-title">Add a lamp and it lights up.</h1>
+            </div>
+            <!-- Products are added here by script.js -->
+            <ul id="product-list" class="panes"></ul>
+            <noscript><p class="noscript">This shop needs JavaScript to show its lamps.</p></noscript>
+        </section>
+
+        <section class="cart" id="cart" aria-labelledby="cart-title" tabindex="-1">
+            <div class="cart-head">
+                <h2 id="cart-title">Shopping cart</h2>
+                <button type="button" class="text-btn" id="clear-btn" hidden>Empty cart</button>
+            </div>
+
+            <div id="empty-cart" class="empty">
+                <svg viewBox="0 0 120 96" aria-hidden="true">
+                    <path d="M60 0v26" stroke="currentColor" stroke-width="2"/>
+                    <path d="M24 74a36 48 0 0 1 72 0z" fill="none" stroke="currentColor" stroke-width="2"/>
+                    <ellipse cx="60" cy="74" rx="36" ry="7" fill="none" stroke="currentColor" stroke-width="2"/>
+                </svg>
+                <p class="empty-title">Your cart is empty.</p>
+                <p>Choose a lamp from the window to start.</p>
+            </div>
+
+            <ul id="cart-items"></ul>
+
+            <div id="cart-total" hidden>
+                <p class="total-row"><span>Total</span> <span id="total-price">$0.00</span></p>
+                <button type="button" id="checkout-btn">Checkout</button>
+            </div>
+        </section>
+    </main>
+
+    <a class="mobile-bar" id="mobile-bar" href="#cart" hidden>
+        <span id="mobile-bar-count"></span>
+        <span class="mobile-bar-go">View cart <strong id="mobile-bar-total"></strong></span>
+    </a>
+
+    <div class="toast" id="toast" hidden>
+        <span id="toast-text"></span>
+        <button type="button" id="toast-undo">Undo</button>
     </div>
-    <script src="script.js"></script>
+    <p class="sr-only" id="announcer" role="status"></p>
 
+    <dialog id="receipt" aria-labelledby="receipt-title">
+        <h2 id="receipt-title">Checkout successful</h2>
+        <p>This is a demo shop, so nothing was charged and nothing will be sent.</p>
+        <ul id="receipt-lines"></ul>
+        <p class="total-row"><span>Total</span> <span id="receipt-total"></span></p>
+        <form method="dialog"><button class="primary">Back to the shop</button></form>
+    </dialog>
 </body>
 </html>
