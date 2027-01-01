@@ -78,6 +78,7 @@
     };
   }
 
+  const MY_LOCATION = "My location";
   const LUNAR_MONTH = 29.530588853;
   const moonPhase = (iso) => {
     const days = (at(iso) - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
@@ -122,6 +123,7 @@
     const today = dayOf(s.time);
     $("city-name").textContent = place.name;
     $("region").textContent = place.region;
+    $("nearer").hidden = !navigator.geolocation || place.name === MY_LOCATION;
     $("temperature").textContent = degrees(s.temp);
     $("description").textContent = c.text;
     $("feels").textContent = [
@@ -504,17 +506,19 @@
     if (state.data) drawAll();
   });
 
-  $("locate").addEventListener("click", () => {
+  const locate = () => {
     if (!navigator.geolocation) { showProblem("denied"); return; }
     load((signal) => new Promise((resolve, reject) => {
       signal.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
       navigator.geolocation.getCurrentPosition(
         // Two decimals is about a kilometre: enough for weather, and less exact than an address.
-        ({ coords }) => resolve({ name: "My location", region: "", latitude: +coords.latitude.toFixed(2), longitude: +coords.longitude.toFixed(2) }),
+        ({ coords }) => resolve({ name: MY_LOCATION, region: "", latitude: +coords.latitude.toFixed(2), longitude: +coords.longitude.toFixed(2) }),
         () => reject(new App.WeatherError("denied")),
         { timeout: 12000, maximumAge: 600000 });
     }));
-  });
+  };
+  $("locate").addEventListener("click", locate);
+  $("locate-here").addEventListener("click", locate);
 
   const refresh = () => {
     if (document.hidden || !state.data || request) return;
